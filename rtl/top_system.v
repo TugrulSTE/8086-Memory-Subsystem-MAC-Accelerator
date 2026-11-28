@@ -20,7 +20,8 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 module top_system (
-    
+    input wire clk,   // FIXED: Virgul ile ayrildi
+    input wire rst_n  // FIXED: Son porttan noktalı virgul kaldirildi
 );
 
     wire [19:0] cpu_addr;
@@ -35,6 +36,8 @@ module top_system (
     
     cpu_8086 u_cpu (
         .intr(intr),
+        .clk(clk),
+        .rst_n(rst_n),
         .cpu_addr(cpu_addr),
         .cpu_bhe_n(cpu_bhe_n),
         .cpu_rd_n(cpu_rd_n),
@@ -69,10 +72,6 @@ module top_system (
         .y1_acc_n(acc_sel_n)
     );
 
-    wire rom_even_cs_n = rom_sel_n | cpu_addr[0];
-    wire rom_odd_cs_n  = rom_sel_n | cpu_bhe_n;
-
-    wire ram_even_cs_n = ram_sel_n | cpu_addr[0];
-    wire ram_odd_cs_n  = ram_sel_n | cpu_bhe_n;
+    // FIXED: Bank secim sinyalleri memory_subsystem icine tasindi.
 
 endmodule

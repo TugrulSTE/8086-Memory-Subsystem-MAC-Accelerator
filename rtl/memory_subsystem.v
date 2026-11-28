@@ -34,10 +34,7 @@ module memory_chip (
 );
     reg [7:0] mem [0:15]; // Şematik şişmesin diye 16 adreslik mini dizi
 
-    initial begin
-        mem[0] = 8'hAA;
-        mem[1] = 8'hCC;
-    end
+
 
     assign data_out = (!cs_n && !oe_n) ? mem[addr] : 8'bZZZZZZZZ;
 endmodule
@@ -52,10 +49,7 @@ module memory_ram_chip (
 );
     reg [7:0] mem [0:15]; // Şematik şişmesin diye 16 adreslik mini dizi
 
-    initial begin
-        mem[0] = 8'hAA;
-        mem[1] = 8'hCC;
-    end
+
     always @(*) begin
         if (!cs_n && !wr_n) begin
             mem[addr] = data_in;
@@ -77,7 +71,11 @@ module memory_subsystem (
 );
 
 
-    wire acc_sel_n;
+    // FIXED: Bank seçim sinyalleri top_system'den buraya taşındı
+    wire rom_even_cs_n = rom_sel_n | cpu_addr[0]; // FIXED
+    wire rom_odd_cs_n  = rom_sel_n | cpu_bhe_n;   // FIXED
+    wire ram_even_cs_n = ram_sel_n | cpu_addr[0]; // FIXED
+    wire ram_odd_cs_n  = ram_sel_n | cpu_bhe_n;   // FIXED
 
     memory_chip u_rom_even (
         .addr(cpu_addr[4:1]), // A1->A0 kaydırması

@@ -24,7 +24,7 @@
 module accelerator (
     inout wire [15:0] cpu_data,
     input wire [2:0] cpu_addr,   
-    input wire      acc_sel_n, 
+    // FIXED: Kullanýlmayan acc_sel_n portu kaldýrýldý
     input wire cs_n,
     input wire oe_n,
     input wire wr_n,
@@ -35,12 +35,14 @@ module accelerator (
     reg [15:0] reg_b;
     reg [15:0] reg_ctrl;
     wire [15:0] result;
-    reg [2:0] addr;
-    
+    // FIXED: Kullanýlmayan addr register kaldýrýldý
     always @(posedge wr_n) begin
         if (!cs_n) begin
             case (cpu_addr)
-                3'b000: reg_a    <= cpu_data;   // A sayýsýný sakla
+                3'b000: begin // FIXED: Yeni iþlem baþlarken irq_in sýfýrlanýr
+                    reg_a  <= cpu_data;   // A sayýsýný sakla
+                    irq_in <= 1'b0;       // FIXED
+                end
                 3'b001: begin
                     reg_b    <= cpu_data;   // B sayýsýný sakla
                     irq_in   <= 1'b1;

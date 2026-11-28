@@ -1,101 +1,79 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 10.10.2026 22:17:26
-// Design Name: 
-// Module Name: tb_memory_subsystem
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
-`timescale 1ns / 1ps
 
 module tb_memory_subsystem;
 
-    reg  [19:0] cpu_addr;
-    reg         cpu_bhe_n;
-    reg         cpu_rd_n;
-    reg         cpu_wr_n;
-    wire         intr;
-    reg  [15:0] tb_data_out;
-    wire [15:0] cpu_data_bus;
+    reg clk   = 1'b0; // FIXED: Saat sinyali
+    reg rst_n = 1'b0; // FIXED: Reset sinyali
 
-    assign cpu_data_bus = (cpu_rd_n) ? tb_data_out : 16'hZZZZ;
-    // Modül baðlantýsý
-    memory_subsystem uut (
-        .cpu_addr(cpu_addr),
-        .cpu_bhe_n(cpu_bhe_n),
-        .cpu_rd_n(cpu_rd_n),
-        .cpu_wr_n(cpu_wr_n),
-        .cpu_data_bus(cpu_data_bus),
-        .intr(intr)
+    // FIXED: Tum sistem top_system uzerinden calistirilir
+    top_system dut (
+        .clk(clk),
+        .rst_n(rst_n)
     );
 
+    always #5 clk = ~clk;
+
     initial begin
-        cpu_addr    = 20'h00000;
-        cpu_bhe_n   = 1'b1;
-        cpu_rd_n    = 1'b1;
-        cpu_wr_n    = 1'b1;
-        tb_data_out = 16'h0000;
-        #20;
+        // Alt modullerin initial bloklarinin bitmesi icin 1ns bekle
+        #1;
 
         // ==========================================
-        // 1. RAM'E 16-BIT YAZMA (Adres: 00000H)
+        // 1. RAM BASLANGIC VERILERI (A=3, B=5)
         // ==========================================
-        cpu_addr    = 20'h00000;
-        cpu_bhe_n   = 1'b0;      // Ýki bank da aktif
-        cpu_wr_n    = 1'b0;      // Yazma baþladý
-        tb_data_out = 16'h3355;  // Üst bayt=33, Alt bayt=55
-        #20;
-        cpu_wr_n    = 1'b1;      // Yazma bitti
-        #10;
+        dut.u_mem_subsystem.u_ram_even.mem[0] = 8'h03; // 00000H = 0003H
+        dut.u_mem_subsystem.u_ram_odd.mem[0]  = 8'h00;
+        dut.u_mem_subsystem.u_ram_even.mem[1] = 8'h05; // 00002H = 0005H
+        dut.u_mem_subsystem.u_ram_odd.mem[1]  = 8'h00;
+        dut.u_mem_subsystem.u_ram_even.mem[2] = 8'h00; // 00004H (Sonuc buraya yazilacak)
+        dut.u_mem_subsystem.u_ram_odd.mem[2]  = 8'h00;
 
         // ==========================================
-        // 2. RAM'DEN 16-BIT OKUMA (Adres: 00000H)
+        // 2. ROM PROGRAMI (16-bit = Odd ust byte + Even alt byte)
         // ==========================================
-        cpu_rd_n    = 1'b0;      // Okuma baþladý
-        #20;
-        cpu_rd_n    = 1'b1;      // Okuma bitti
-        #20;
-        // ACCELERATOR PART
-        cpu_addr    = 20'h20000;       
-        tb_data_out = 16'h0003;       
-        #5;
-        cpu_wr_n    = 1'b0;            
-        #20;
-        cpu_wr_n    = 1'b1;            
-        #5;                            
+        // F0000H: 16'h1000 -> RAM 000H'dan A'yi (3) AX'e oku
+        dut.u_mem_subsystem.u_rom_even.mem[0] = 8'h00;
+        dut.u_mem_subsystem.u_rom_odd.mem[0]  = 8'h10;
 
-        // 2. B Sayýsýný Yaz (5)
-        cpu_addr    = 20'h20002;       
-        tb_data_out = 16'h0005;        
-        #5;
-        cpu_wr_n    = 1'b0;            
-        #20;
-        cpu_wr_n    = 1'b1;            
-        #5;
+        // F0002H: 16'h3000 -> AX'i Acc 20000H'a (reg_a) yaz
+        dut.u_mem_subsystem.u_rom_even.mem[1] = 8'h00;
+        dut.u_mem_subsystem.u_rom_odd.mem[1]  = 8'h30;
 
-        // 3. Kesmeyi Bekle ve Sonucu Oku
-        wait (intr == 1'b1);
-        #10;
-        cpu_addr    = 20'h20008;       
-        #5;
-        cpu_rd_n    = 1'b0;            
+        // F0004H: 16'h1002 -> RAM 002H'dan B'yi (5) AX'e oku
+        dut.u_mem_subsystem.u_rom_even.mem[2] = 8'h02;
+        dut.u_mem_subsystem.u_rom_odd.mem[2]  = 8'h10;
+
+        // F0006H: 16'h3002 -> AX'i Acc 20002H'a (reg_b) yaz
+        dut.u_mem_subsystem.u_rom_even.mem[3] = 8'h02;
+        dut.u_mem_subsystem.u_rom_odd.mem[3]  = 8'h30;
+
+        // F0008H: 16'h4000 -> intr == 1 olana kadar bekle
+        dut.u_mem_subsystem.u_rom_even.mem[4] = 8'h00;
+        dut.u_mem_subsystem.u_rom_odd.mem[4]  = 8'h40;
+
+        // F000AH: 16'h5008 -> Acc 20008H'dan sonucu (000F) AX'e oku
+        dut.u_mem_subsystem.u_rom_even.mem[5] = 8'h08;
+        dut.u_mem_subsystem.u_rom_odd.mem[5]  = 8'h50;
+
+        // F000CH: 16'h2004 -> AX'teki sonucu RAM 004H'a kaydet
+        dut.u_mem_subsystem.u_rom_even.mem[6] = 8'h04;
+        dut.u_mem_subsystem.u_rom_odd.mem[6]  = 8'h20;
+
+        // F000EH: 16'hF000 -> HALT (Dur)
+        dut.u_mem_subsystem.u_rom_even.mem[7] = 8'h00;
+        dut.u_mem_subsystem.u_rom_odd.mem[7]  = 8'hF0;
+
+        // ==========================================
+        // 3. ISLEMCIYI BASLAT
+        // ==========================================
+        rst_n = 1'b0;
         #20;
-        cpu_rd_n    = 1'b1;            
-        #20;
-        
-        
+        rst_n = 1'b1;
+
+        #500;
+        $display("AX = %h, RAM[00004H] = %h%h",
+                 dut.u_cpu.ax,
+                 dut.u_mem_subsystem.u_ram_odd.mem[2],
+                 dut.u_mem_subsystem.u_ram_even.mem[2]);
         $finish;
     end
 
